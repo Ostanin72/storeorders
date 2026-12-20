@@ -3,6 +3,7 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
+from django.db.models import Sum
 from django.utils.translation import gettext_lazy as _
 from django_rest_passwordreset.tokens import get_token_generator
 
@@ -32,7 +33,8 @@ class UserManager(BaseUserManager):
 
     def _create_user(self, email, password, **extra_fields):
         """
-        Create and save a user with the given username, email, and password.
+        Создает и сохраняет пользователя с указанным
+        именем пользователя, адресом электронной почты и паролем.
         """
         if not email:
             raise ValueError('The given email must be set')
@@ -62,7 +64,7 @@ class UserManager(BaseUserManager):
 
 class User(AbstractUser):
     """
-    Стандартная модель пользователей
+    Стандартная модель пользователей.
     """
     REQUIRED_FIELDS = []
     objects = UserManager()
@@ -100,8 +102,7 @@ class User(AbstractUser):
 
 
 class Shop(models.Model):
-    """Модель магазина"""
-    objects = models.manager.Manager()
+    """Модель магазина."""
     name = models.CharField(max_length=50, verbose_name='Название')
     url = models.URLField(verbose_name='Ссылка', null=True, blank=True)
     user = models.OneToOneField(User, verbose_name='Пользователь',
@@ -109,35 +110,32 @@ class Shop(models.Model):
                                 on_delete=models.CASCADE)
     state = models.BooleanField(verbose_name='статус получения заказов', default=True)
 
-    # filename
 
     class Meta:
         verbose_name = 'Магазин'
         verbose_name_plural = "Список магазинов"
-        ordering = ('-name',)
+        ordering = ('name',)
 
     def __str__(self):
         return self.name
 
 
 class Category(models.Model):
-    """Модель категории товаров"""
-    objects = models.manager.Manager()
+    """Модель категории товаров."""
     name = models.CharField(max_length=40, verbose_name='Название')
     shops = models.ManyToManyField(Shop, verbose_name='Магазины', related_name='categories', blank=True)
 
     class Meta:
         verbose_name = 'Категория'
         verbose_name_plural = "Список категорий"
-        ordering = ('-name',)
+        ordering = ('name',)
 
     def __str__(self):
         return self.name
 
 
 class Product(models.Model):
-    """Модель продукта"""
-    objects = models.manager.Manager()
+    """Модель продукта."""
     name = models.CharField(max_length=80, verbose_name='Название')
     category = models.ForeignKey(Category, verbose_name='Категория', related_name='products', blank=True,
                                  on_delete=models.CASCADE)
@@ -152,8 +150,7 @@ class Product(models.Model):
 
 
 class ProductInfo(models.Model):
-    """Модель информации о продукте"""
-    objects = models.manager.Manager()
+    """Модель информации о продукте."""
     model = models.CharField(max_length=80, verbose_name='Модель', blank=True)
     external_id = models.PositiveIntegerField(verbose_name='Внешний ИД')
     product = models.ForeignKey(Product, verbose_name='Продукт', related_name='product_infos', blank=True,
@@ -161,34 +158,32 @@ class ProductInfo(models.Model):
     shop = models.ForeignKey(Shop, verbose_name='Магазин', related_name='product_infos', blank=True,
                              on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(verbose_name='Количество')
-    price = models.PositiveIntegerField(verbose_name='Цена')
-    price_rrc = models.PositiveIntegerField(verbose_name='Рекомендуемая розничная цена')
+    price = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Цена')
+    price_rrc = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Рекомендуемая розничная цена')
 
     class Meta:
         verbose_name = 'Информация о продукте'
-        verbose_name_plural = "Информационный список о продуктах"
+        verbose_name_plural = "Информация о продуктах"
         constraints = [
             models.UniqueConstraint(fields=['product', 'shop', 'external_id'], name='unique_product_info'),
         ]
 
 
 class Parameter(models.Model):
-    """Модель параметра"""
-    objects = models.manager.Manager()
-    name = models.CharField(max_length=40, verbose_name='Название')
+    """Модель параметра."""
+    name = models.CharField(max_length=40, verbose_name='Название', unique=True)
 
     class Meta:
         verbose_name = 'Имя параметра'
         verbose_name_plural = "Список имен параметров"
-        ordering = ('-name',)
+        ordering = ('name',)
 
     def __str__(self):
         return self.name
 
 
 class ProductParameter(models.Model):
-    """Модель параметров продукта"""
-    objects = models.manager.Manager()
+    """Модель значений параметров продукта."""
     product_info = models.ForeignKey(ProductInfo, verbose_name='Информация о продукте',
                                      related_name='product_parameters', blank=True,
                                      on_delete=models.CASCADE)
@@ -206,7 +201,6 @@ class ProductParameter(models.Model):
 
 class Contact(models.Model):
     """Модель контактных данных получателя для заказа от пользователя."""
-    objects = models.manager.Manager()
     user = models.ForeignKey(User, verbose_name='Пользователь',
                              related_name='contacts', blank=True,
                              on_delete=models.CASCADE)
@@ -228,8 +222,7 @@ class Contact(models.Model):
 
 
 class Order(models.Model):
-    """Модель заказа"""
-    objects = models.manager.Manager()
+    """Модель заказа."""
     user = models.ForeignKey(User, verbose_name='Пользователь',
                              related_name='orders', blank=True,
                              on_delete=models.CASCADE)
@@ -241,7 +234,7 @@ class Order(models.Model):
 
     class Meta:
         verbose_name = 'Заказ'
-        verbose_name_plural = "Список заказ"
+        verbose_name_plural = "Список заказов"
         ordering = ('-dt',)
 
     def __str__(self):
@@ -253,8 +246,7 @@ class Order(models.Model):
 
 
 class OrderItem(models.Model):
-    """Модель позиции заказа"""
-    objects = models.manager.Manager()
+    """Модель позиции заказа."""
     order = models.ForeignKey(Order, verbose_name='Заказ', related_name='ordered_items', blank=True,
                               on_delete=models.CASCADE)
 
@@ -273,7 +265,6 @@ class OrderItem(models.Model):
 
 class ConfirmEmailToken(models.Model):
     """Модель токена подтверждения Email"""
-    objects = models.manager.Manager()
 
     class Meta:
         verbose_name = 'Токен подтверждения Email'
@@ -281,19 +272,19 @@ class ConfirmEmailToken(models.Model):
 
     @staticmethod
     def generate_key():
-        """ generates a pseudo random code using os.urandom and binascii.hexlify """
+        """ Генерирует псевдослучайный код с использованием os.urandom и binascii.hexlify """
         return get_token_generator().generate_token()
 
     user = models.ForeignKey(
         User,
         related_name='confirm_email_tokens',
         on_delete=models.CASCADE,
-        verbose_name=_("The User which is associated to this password reset token")
+        verbose_name=_("Пользователь, связанный с этим токеном")
     )
 
     created_at = models.DateTimeField(
         auto_now_add=True,
-        verbose_name=_("When was this token generated")
+        verbose_name=_("Время генерации токена")
     )
 
     # Key field, though it is not the primary key of the model
@@ -310,4 +301,4 @@ class ConfirmEmailToken(models.Model):
         return super(ConfirmEmailToken, self).save(*args, **kwargs)
 
     def __str__(self):
-        return "Password reset token for user {user}".format(user=self.user)
+        return "Токен подтверждения по Email для {user}".format(user=self.user)
