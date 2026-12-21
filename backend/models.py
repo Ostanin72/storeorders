@@ -76,18 +76,18 @@ class User(AbstractUser):
     username = models.CharField(
         _('username'),
         max_length=150,
-        help_text=_('Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.'),
+        help_text=_('Требуемый формат. Не более 150 символов. Только буквы, цифры и @/./+/-/_ .'),
         validators=[username_validator],
         error_messages={
-            'unique': _("A user with that username already exists."),
+            'unique': _("Пользователь с таким именем уже существует."),
         },
     )
     is_active = models.BooleanField(
         _('active'),
         default=False,
         help_text=_(
-            'Designates whether this user should be treated as active. '
-            'Unselect this instead of deleting accounts.'
+            'Определяет, следует ли считать этого пользователя активным. '
+            'Снимите этот флажок, чтобы не удалять учетные записи.'
         ),
     )
     type = models.CharField(verbose_name='Тип пользователя', choices=USER_TYPE_CHOICES, max_length=5, default='buyer')

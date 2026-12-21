@@ -103,7 +103,6 @@ class AccountDetails(APIView):
     Attributes:
     - None
     """
-    pass
     # получить данные
     def get(self, request: Request, *args, **kwargs):
         """
@@ -163,7 +162,6 @@ class LoginAccount(APIView):
     """
     Класс для авторизации пользователей
     """
-    pass
     # Авторизация методом POST
     def post(self, request, *args, **kwargs):
         """
@@ -176,7 +174,11 @@ class LoginAccount(APIView):
                     JsonResponse: The response indicating the status of the operation and any errors.
                 """
         if {'email', 'password'}.issubset(request.data):
-            user = authenticate(request, username=request.data['email'], password=request.data['password'])
+            user = authenticate(
+                request,
+                username=request.data['email'],
+                password=request.data['password']
+            )
 
             if user is not None:
                 if user.is_active:
@@ -197,7 +199,7 @@ class PartnerUpdate(APIView):
     """
     def post(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Log in required'}, status=403)
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
 
         if request.user.type != 'shop':
             return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
