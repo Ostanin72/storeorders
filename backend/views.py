@@ -243,7 +243,7 @@ class ContactView(APIView):
         if not request.user.is_authenticated:
             return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
 
-        if {'city', 'street', 'phone'}.issubset(request.data):
+        if {'city', 'street', 'house', 'apartment',}.issubset(request.data):
             data = {**request.data, 'user': request.user.id}
             serializer = ContactSerializer(data=data)
 

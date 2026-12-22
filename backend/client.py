@@ -6,10 +6,11 @@ import requests
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/register',
 #     json={
-#         'first_name': 'Сидор',
-#         'last_name': 'Сидоров',
-#         'email': 'Sidorov@mail.ru',
-#         'password':'SecurePass12!',
+#         'first_name': 'Юрий',
+#         'last_name': 'Юрьев',
+#         'email': 'Yuriev@mail.ru',
+#         'password':'SecurePass126!',
+#         'phone': '+779037778899'
 #     }
 # )
 # print(response.status_code)
@@ -19,8 +20,8 @@ import requests
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/register/confirm',
 #     json={
-#         'email': 'Sidorov@mail.ru',
-#         'token': 'be37cb2def',
+#         'email': 'Yuriev@mail.ru',
+#         'token': '0f7ffc8bbee55b8f597',
 #     }
 # )
 # print(response.status_code)
@@ -31,8 +32,8 @@ import requests
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/login',
 #     json={
-#         'email': 'Sidorov_2@mail.ru',
-#         'password':'SecurePass123',
+#         'email': 'Yuriev@mail.ru',
+#         'password':'SecurePass126!',
 #     }
 # )
 # print(response.status_code)
@@ -49,14 +50,11 @@ import requests
 # # Изменение данных пользователя
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/details',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
 #     json={
-#         'first_name': 'Сидор',
-#         'last_name': 'Сидоров',
-#         'email': 'Sidorov_2@mail.ru',
-#         'password': 'SecurePass123',
-#         'company': 'Home 4',
-#         'position': 'Главный менеджер по закупкам',
+#         'middle_name': 'Юрьевич',
+#         'company': 'Home 5',
+#         'position': 'Помощник главного менеджера по закупкам',
 #     }
 # )
 # print(response.status_code)
@@ -65,7 +63,7 @@ import requests
 # # Получение данных пользователя
 # response = requests.get(
 #     'http://127.0.0.1:8000/api/v1/user/details',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'}
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'}
 # )
 # print(response.status_code)
 # print(response.json())
@@ -95,11 +93,12 @@ import requests
 # # Создать новый контакт
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/contact',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
 #     json={
 #         'city': 'Москва',
 #         'street': 'Щелковское шоссе',
-#         'phone': '+7 (906) 721-76-98'
+#         'house': '1',
+#         'apartment': '5',
 #     }
 # )
 # print(response.status_code)
@@ -108,7 +107,7 @@ import requests
 # # Редактировать контакт
 # response = requests.put(
 #     'http://127.0.0.1:8000/api/v1/user/contact',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
 #     json={
 #         'id': '1',
 #         'city': 'Москва',
@@ -117,7 +116,6 @@ import requests
 #         'structure': '1',
 #         'building': '1',
 #         'apartment': '8',
-#         'phone': '+7 (906) 721-76-98'
 #     }
 # )
 # print(response.status_code)
@@ -126,7 +124,7 @@ import requests
 # # Удалить контакт
 # response = requests.delete(
 #     'http://127.0.0.1:8000/api/v1/user/contact',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
 #     json={
 #         'items': '1,2'
 #     }
@@ -138,7 +136,7 @@ import requests
 # # Получить контакт
 # response = requests.get(
 #     'http://127.0.0.1:8000/api/v1/user/contact',
-#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
 # )
 # print(response.status_code)
 # print(response.json())

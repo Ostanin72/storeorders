@@ -7,7 +7,7 @@ from backend.models import User, Category, Shop, ProductInfo, Product, ProductPa
 class ContactSerializer(serializers.ModelSerializer):
     class Meta:
         model = Contact
-        fields = ('id', 'city', 'street', 'house', 'structure', 'building', 'apartment', 'user', 'phone')
+        fields = ('id', 'city', 'street', 'house', 'structure', 'building', 'apartment', 'user')
         read_only_fields = ('id',)
         extra_kwargs = {
             'user': {'write_only': True}
@@ -19,7 +19,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'first_name', 'last_name', 'email', 'company', 'position', 'contacts')
+        fields = ('id', 'first_name', 'last_name', 'middle_name', 'email', 'company', 'position', 'phone', 'contacts')
         read_only_fields = ('id',)
 
 
