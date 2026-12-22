@@ -10,7 +10,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from yaml import load as load_yaml, Loader
 
-from backend.models import Shop, Category, ProductInfo, Product, ProductParameter, Parameter, ConfirmEmailToken
+from backend.models import (Shop,
+                            Category,
+                            ProductInfo,
+                            Product,
+                            ProductParameter,
+                            Parameter,
+                            ConfirmEmailToken
+                            )
 from backend.serializers import UserSerializer
 
 
@@ -32,7 +39,7 @@ class RegisterAccount(APIView):
                 JsonResponse: The response indicating the status of the operation and any errors.
             """
         # проверяем обязательные аргументы
-        if {'first_name', 'last_name', 'email', 'password', 'company', 'position'}.issubset(request.data):
+        if {'first_name', 'last_name', 'email', 'password'}.issubset(request.data):
 
             # проверяем пароль на сложность
             sad = 'asd'
@@ -115,7 +122,7 @@ class AccountDetails(APIView):
                - Response: The response containing the details of the authenticated user.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Log in required'}, status=403)
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
 
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
@@ -132,7 +139,7 @@ class AccountDetails(APIView):
                 - JsonResponse: The response indicating the status of the operation and any errors.
                 """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Log in required'}, status=403)
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
         # проверяем обязательные аргументы
 
         if 'password' in request.data:
@@ -189,7 +196,6 @@ class LoginAccount(APIView):
             return JsonResponse({'Status': False, 'Errors': 'Не удалось авторизовать'})
 
         return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
-
 
 
 
