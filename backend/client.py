@@ -1,3 +1,4 @@
+from pprint import pprint
 from tokenize import tokenize
 
 import requests
@@ -141,6 +142,30 @@ import requests
 # print(response.status_code)
 # print(response.json())
 
+# # Получить список магазинов
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/shops',
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Получить список категорий
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/categories',
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+# # Поиск товаров
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/products',
+#     params={
+#         'shop_id': 1,
+#         'category_id': 1
+#     }
+# )
+# print(response.status_code)
+# pprint(response.json())
 
 # # обновить прайс партнера
 # response = requests.post(
