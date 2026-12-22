@@ -2,6 +2,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
+from django.db.models import Q
 from django.http import JsonResponse
 from requests import get
 from rest_framework.authtoken.models import Token
@@ -16,9 +17,9 @@ from backend.models import (Shop,
                             Product,
                             ProductParameter,
                             Parameter,
-                            ConfirmEmailToken
+                            ConfirmEmailToken, Contact
                             )
-from backend.serializers import UserSerializer
+from backend.serializers import UserSerializer, ContactSerializer
 
 
 class RegisterAccount(APIView):
@@ -197,6 +198,117 @@ class LoginAccount(APIView):
 
         return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
 
+
+class ContactView(APIView):
+    """
+    Класс для управления контактной информацией..
+
+    Methods:
+    - get: Получить контактную информацию аутентифицированного пользователя.
+    - post: Создать новый контакт для аутентифицированного пользователя.
+    - put: Обновить контактную информацию аутентифицированного пользователя.
+    - delete: Удалить контакт аутентифицированного пользователя.
+
+    Attributes:
+    - None
+    """
+
+    def get(self, request, *args, **kwargs):
+        """
+        Получить контактную информацию аутентифицированного пользователя.
+
+        Args:
+        - request (Request): The Django request object.
+
+        Returns:
+        - Response: The response containing the contact information.
+        """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+        contact = Contact.objects.filter(
+            user_id=request.user.id)
+        serializer = ContactSerializer(contact, many=True)
+        return Response(serializer.data)
+
+    def post(self, request, *args, **kwargs):
+        """
+        Создать новый контакт для аутентифицированного пользователя.
+
+        Args:
+        - request (Request): The Django request object.
+
+        Returns:
+        - JsonResponse: The response indicating the status of the operation and any errors.
+        """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if {'city', 'street', 'phone'}.issubset(request.data):
+            data = {**request.data, 'user': request.user.id}
+            serializer = ContactSerializer(data=data)
+
+            if serializer.is_valid():
+                serializer.save()
+                return JsonResponse({'Status': True})
+            else:
+                return JsonResponse({'Status': False, 'Errors': serializer.errors})
+
+        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+
+    def delete(self, request, *args, **kwargs):
+        """
+        Удалить контакт аутентифицированного пользователя.
+
+        Args:
+        - request (Request): The Django request object.
+
+        Returns:
+        - JsonResponse: The response indicating the status of the operation and any errors.
+        """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        items_string = request.data.get('items')
+        if items_string:
+            items_list = items_string.split(',')
+            query = Q()
+            objects_deleted = False
+            for contact_id in items_list:
+                if contact_id.isdigit():
+                    query = query | Q(user_id=request.user.id, id=contact_id)
+                    objects_deleted = True
+
+            if objects_deleted:
+                deleted_count = Contact.objects.filter(query).delete()[0]
+                return JsonResponse({'Status': True, 'Удалено объектов': deleted_count})
+        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+
+    def put(self, request, *args, **kwargs):
+        """
+           Обновить контактную информацию аутентифицированного пользователя.
+
+           Args:
+           - request (Request): The Django request object.
+
+           Returns:
+           - JsonResponse: The response indicating the status of the operation and any errors.
+        """
+        if not request.user.is_authenticated:
+
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if 'id' in request.data:
+            if request.data['id'].isdigit():
+                contact = Contact.objects.filter(id=request.data['id'], user_id=request.user.id).first()
+                if contact:
+                    serializer = ContactSerializer(contact, data=request.data, partial=True)
+                    if serializer.is_valid():
+                        serializer.save()
+                        return JsonResponse({'Status': True})
+                    else:
+                        return JsonResponse({'Status': False, 'Errors': serializer.errors})
+
+        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
 
 
 class PartnerUpdate(APIView):

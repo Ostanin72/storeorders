@@ -31,8 +31,8 @@ import requests
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/user/login',
 #     json={
-#         'email': 'Sidorov@mail.ru',
-#         'password':'SecurePass12!',
+#         'email': 'Sidorov_2@mail.ru',
+#         'password':'SecurePass123',
 #     }
 # )
 # print(response.status_code)
@@ -62,13 +62,13 @@ import requests
 # print(response.status_code)
 # print(response.json())
 
-# Получение данных пользователя
-response = requests.get(
-    'http://127.0.0.1:8000/api/v1/user/details',
-    headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'}
-)
-print(response.status_code)
-print(response.json())
+# # Получение данных пользователя
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/user/details',
+#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'}
+# )
+# print(response.status_code)
+# print(response.json())
 
 # # Сброс пароля пользователя
 # response = requests.post(
@@ -92,9 +92,56 @@ print(response.json())
 # print(response.status_code)
 # print(response.json())
 
+# # Создать новый контакт
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/user/contact',
+#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     json={
+#         'city': 'Москва',
+#         'street': 'Щелковское шоссе',
+#         'phone': '+7 (906) 721-76-98'
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Редактировать контакт
+# response = requests.put(
+#     'http://127.0.0.1:8000/api/v1/user/contact',
+#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     json={
+#         'id': '1',
+#         'city': 'Москва',
+#         'street': 'Щелковское шоссе',
+#         'house': '1',
+#         'structure': '1',
+#         'building': '1',
+#         'apartment': '8',
+#         'phone': '+7 (906) 721-76-98'
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Удалить контакт
+# response = requests.delete(
+#     'http://127.0.0.1:8000/api/v1/user/contact',
+#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+#     json={
+#         'items': '1,2'
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
 
 
-
+# # Получить контакт
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/user/contact',
+#     headers={'Authorization': 'Token 30b06fd5024e1e6801a6c2aa5ce411984cf3bf76'},
+# )
+# print(response.status_code)
+# print(response.json())
 
 
 # # обновить прайс партнера
