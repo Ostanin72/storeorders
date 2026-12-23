@@ -11,7 +11,7 @@ from backend.views import (PartnerUpdate,
                            CategoryView,
                            ShopView,
                            ProductInfoView,
-                           BasketView
+                           BasketView, OrderView
                            )
 
 
@@ -30,4 +30,5 @@ urlpatterns = [
     path('shops', ShopView.as_view(), name='shops'),
     path('products', ProductInfoView.as_view(), name='products'),
     path('basket', BasketView.as_view(), name='basket'),
+    path('order', OrderView.as_view(), name='order'),
 ]

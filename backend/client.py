@@ -172,41 +172,42 @@ import requests
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/basket',
 #     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
 #         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
 #     },
-#     json={
+#     data={
 #         'items': json.dumps([
-#             { "product_info": 2, "quantity": 2 },
-#             # { "product_info": 14, "quantity": 5 },
-#             # { "product_info": 1, "quantity": 12, }
+#             # { "product_info": 2, "quantity": 2 },
+#             { "product_info": 14, "quantity": 5 },
+#             { "product_info": 1, "quantity": 12, }
 #         ])
 #     }
 # )
 # print(response.status_code)
 # print(response.json())
-#
-# Получить содержимое корзины
-response = requests.get(
-    'http://127.0.0.1:8000/api/v1/basket',
-    headers={
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
-    },
-)
-print(response.status_code)
-pprint(response.json())
+
+# # Получить содержимое корзины
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/basket',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+# )
+# print(response.status_code)
+# pprint(response.json())
 
 # # Редактировать количество товаров в корзине
 # response = requests.put(
 #     'http://127.0.0.1:8000/api/v1/basket',
 #     headers={
-#         # 'Content-Type': 'application/x-www-form-urlencoded',
+#         'Content-Type': 'application/x-www-form-urlencoded',
 #         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
 #     },
-#     json={
+#     data={
 #         'items': json.dumps([
-#             { "id": 3, "quantity": 4 },
-#             { "id": 4, "quantity": 10, }
+#             { "id": 6, "quantity": 4 },
+#             { "id": 7, "quantity": 10, }
 #         ])
 #     }
 # )
@@ -220,6 +221,44 @@ pprint(response.json())
 #     data={'items': '3,4'}
 # )
 
+# # Получить з заказы пользователя
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/order',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+# # Разместить заказ пользователя
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/order',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+#
+#     data={
+#         'id': '2',
+#         'contact': '3'
+#     }
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+
+# Получить з заказы пользователя
+response = requests.get(
+    'http://127.0.0.1:8000/api/v1/order',
+    headers={
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+    },
+)
+print(response.status_code)
+pprint(response.json())
 
 # # обновить прайс партнера
 # response = requests.post(
