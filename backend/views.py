@@ -1,6 +1,7 @@
+# backend/views.py
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError, ObjectDoesNotExist
 from django.core.validators import URLValidator
 from django.db import IntegrityError
 from django.db.models import Q, Sum, F
@@ -24,8 +25,15 @@ from backend.models import (Shop,
                             Contact,
                             Order, OrderItem
                             )
-from backend.serializers import UserSerializer, ContactSerializer, CategorySerializer, ShopSerializer, \
-    ProductInfoSerializer, OrderItemSerializer, OrderSerializer
+from backend.serializers import (UserSerializer,
+                                 ContactSerializer,
+                                 CategorySerializer,
+                                 ShopSerializer,
+                                 ProductInfoSerializer,
+                                 OrderItemSerializer,
+                                 OrderSerializer,
+                                 StateSerializer
+                                 )
 from backend.signals import new_order
 
 
@@ -517,7 +525,7 @@ class BasketView(APIView):
 
 class OrderView(APIView):
     """
-    Класс для получения и размешения заказов пользователями
+    Класс для получения и размещения заказов пользователями
     Methods:
     - get: Retrieve the details of a specific order.
     - post: Create a new order.
@@ -540,7 +548,7 @@ class OrderView(APIView):
                - Response: The response containing the details of the order.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Log in required'}, status=403)
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
         order = Order.objects.filter(
             user_id=request.user.id).exclude(state='basket').prefetch_related(
             'ordered_items__product_info__product__category',
@@ -562,7 +570,7 @@ class OrderView(APIView):
                - JsonResponse: The response indicating the status of the operation and any errors.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Log in required'}, status=403)
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
 
         if {'id', 'contact'}.issubset(request.data):
             if request.data['id'].isdigit():
@@ -580,6 +588,107 @@ class OrderView(APIView):
                         return JsonResponse({'Status': True})
 
         return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+
+
+class PartnerState(APIView):
+    """
+       Класс для управления состоянием партнёра.
+
+       Methods:
+       - get: Получить состояние партнёра.
+
+       Attributes:
+       - None
+       """
+    # получить текущий статус
+    def get(self, request, *args, **kwargs):
+        """
+               Получить состояние партнёра.
+
+               Args:
+               - request (Request): The Django request object.
+
+               Returns:
+               - Response: The response containing the state of the partner.
+               """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if request.user.type != 'shop':
+            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        try:
+            shop = request.user.shop
+        except (ObjectDoesNotExist, AttributeError):
+            return Response({'Status': False, 'Error': 'Магазин не найден'}, status=403)
+
+        serializer = ShopSerializer(shop)
+        return Response(serializer.data)
+
+    # изменить текущий статус
+    def post(self, request, *args, **kwargs):
+        """
+               Обновить состояние партнёра.
+
+               Args:
+               - request (Request): The Django request object.
+
+               Returns:
+               - JsonResponse: The response indicating the status of the operation and any errors.
+               """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if request.user.type != 'shop':
+            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+        state = request.data.get('state')
+        if state:
+            try:
+                serializer = StateSerializer(data=request.data)
+                if not serializer.is_valid():
+                    return JsonResponse({'Status': False, 'Errors': serializer.errors}, status=400)
+                Shop.objects.filter(user_id=request.user.id).update(state=serializer.validated_data['state'])
+                return JsonResponse({'Status': True})
+            except ValueError as error:
+                return JsonResponse({'Status': False, 'Errors': str(error)})
+
+        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+
+
+class PartnerOrders(APIView):
+    """
+    Класс для получения заказов поставщиками
+     Methods:
+    - get: Retrieve the orders associated with the authenticated partner.
+
+    Attributes:
+    - None
+    """
+
+    def get(self, request, *args, **kwargs):
+        """
+               Retrieve the orders associated with the authenticated partner.
+
+               Args:
+               - request (Request): The Django request object.
+
+               Returns:
+               - Response: The response containing the orders associated with the partner.
+               """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if request.user.type != 'shop':
+            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        order = Order.objects.filter(
+            ordered_items__product_info__shop__user_id=request.user.id).exclude(state='basket').prefetch_related(
+            'ordered_items__product_info__product__category',
+            'ordered_items__product_info__product_parameters__parameter').select_related('contact').annotate(
+            total_sum=Sum(F('ordered_items__quantity') * F('ordered_items__product_info__price'))).distinct()
+
+        serializer = OrderSerializer(order, many=True)
+        return Response(serializer.data)
 
 
 class PartnerUpdate(APIView):

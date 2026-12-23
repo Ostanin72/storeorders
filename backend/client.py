@@ -249,24 +249,96 @@ import requests
 # pprint(response.json())
 
 
-# Получить з заказы пользователя
-response = requests.get(
-    'http://127.0.0.1:8000/api/v1/order',
-    headers={
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
-    },
-)
-print(response.status_code)
-pprint(response.json())
+# # Получить з заказы пользователя
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/order',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+# # Регистрация пользователя - партнера
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/user/register',
+#     json={
+#         'first_name': 'Олег',
+#         'last_name': 'Олегов',
+#         'middle_name': 'Олегович',
+#         'email': 'olegov@mail.ru',
+#         'password':'SecurePass888!',
+#         'phone': '+779037778888',
+#         'type': 'shop',
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Подтверждение адреса пользователя (is_active = True)
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/user/register/confirm',
+#     json={
+#         'email': 'olegov@mail.ru',
+#         'token': '5509d79277f661c0b1dc4d24333',
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Авторизация пользователя
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/user/login',
+#     json={
+#         'email': 'olegov@mail.ru',
+#         'password':'SecurePass888!',
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+
+# # Получить статус партнера
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/partner/state',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'
+#     },
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+# # Обновить статус партнера
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/partner/state',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'
+#     },
+#     data={'state': 'off'}
+# )
+# print(response.status_code)
+# pprint(response.json())
 
 # # обновить прайс партнера
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/partner/update',
-#     headers={'Authorization': 'Token 54df4577c12680e11b3a3819ba9f9bd377c71e6f'},
+#     headers={'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'},
 #     json={
 #         'url': 'https://raw.githubusercontent.com/Ostanin72/storeorders/main/data/shop1.yaml',
 #     }
 # )
 # print(response.status_code)
 # print(response.json())
+
+# Получить сформированные заказы
+response = requests.get(
+    'http://127.0.0.1:8000/api/v1/partner/orders',
+    headers={
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'
+    },
+)
+print(response.status_code)
+pprint(response.json())

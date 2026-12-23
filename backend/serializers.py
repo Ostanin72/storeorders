@@ -19,7 +19,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'first_name', 'last_name', 'middle_name', 'email', 'company', 'position', 'phone', 'contacts')
+        fields = ('id', 'first_name', 'last_name', 'middle_name',
+                  'email', 'company', 'position',
+                  'phone', 'type', 'contacts')
         read_only_fields = ('id',)
 
 
@@ -87,3 +89,7 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ('id', 'ordered_items', 'state', 'dt', 'total_sum', 'contact',)
         read_only_fields = ('id',)
+
+
+class StateSerializer(serializers.Serializer):
+    state = serializers.BooleanField(required=True)
