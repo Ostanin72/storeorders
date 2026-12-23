@@ -1,11 +1,21 @@
 from django.urls import path
-from django_rest_passwordreset.views import reset_password_request_token, reset_password_confirm
+from django_rest_passwordreset.views import (reset_password_request_token,
+                                             reset_password_confirm)
 
-from backend.views import PartnerUpdate, RegisterAccount, LoginAccount, ConfirmAccount, AccountDetails, ContactView, \
-    CategoryView, ShopView, ProductInfoView
+from backend.views import (PartnerUpdate,
+                           RegisterAccount,
+                           LoginAccount,
+                           ConfirmAccount,
+                           AccountDetails,
+                           ContactView,
+                           CategoryView,
+                           ShopView,
+                           ProductInfoView,
+                           BasketView
+                           )
+
 
 app_name = 'backend'
-
 
 urlpatterns = [
     path('partner/update', PartnerUpdate.as_view(), name='partner-update'),
@@ -19,4 +29,5 @@ urlpatterns = [
     path('categories', CategoryView.as_view(), name='categories'),
     path('shops', ShopView.as_view(), name='shops'),
     path('products', ProductInfoView.as_view(), name='products'),
+    path('basket', BasketView.as_view(), name='basket'),
 ]

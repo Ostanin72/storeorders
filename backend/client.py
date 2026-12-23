@@ -1,3 +1,4 @@
+import json
 from pprint import pprint
 from tokenize import tokenize
 
@@ -166,6 +167,59 @@ import requests
 # )
 # print(response.status_code)
 # pprint(response.json())
+
+# # Добавить товары в корзину
+# response = requests.post(
+#     'http://127.0.0.1:8000/api/v1/basket',
+#     headers={
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+#     json={
+#         'items': json.dumps([
+#             { "product_info": 2, "quantity": 2 },
+#             # { "product_info": 14, "quantity": 5 },
+#             # { "product_info": 1, "quantity": 12, }
+#         ])
+#     }
+# )
+# print(response.status_code)
+# print(response.json())
+#
+# Получить содержимое корзины
+response = requests.get(
+    'http://127.0.0.1:8000/api/v1/basket',
+    headers={
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+    },
+)
+print(response.status_code)
+pprint(response.json())
+
+# # Редактировать количество товаров в корзине
+# response = requests.put(
+#     'http://127.0.0.1:8000/api/v1/basket',
+#     headers={
+#         # 'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'
+#     },
+#     json={
+#         'items': json.dumps([
+#             { "id": 3, "quantity": 4 },
+#             { "id": 4, "quantity": 10, }
+#         ])
+#     }
+# )
+# print(response.status_code)
+# pprint(response.json())
+
+# # Удалить товары из корзины
+# response = requests.delete(
+#     'http://127.0.0.1:8000/api/v1/basket',
+#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
+#     data={'items': '3,4'}
+# )
+
 
 # # обновить прайс партнера
 # response = requests.post(
