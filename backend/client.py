@@ -82,7 +82,7 @@ import requests
 
 # # Восстановление пароля пользователя
 # response = requests.post(
-#     'http://127.0.0.1:8000/api/v1/user/password_reset',
+#     'http://127.0.0.1:8000/api/v1/user/password_reset/confirm',
 #     json={
 #         'email': 'Petrov_2@mail.ru',
 #         'password': 'SecurePass123!',
@@ -99,8 +99,8 @@ import requests
 #     json={
 #         'city': 'Москва',
 #         'street': 'Щелковское шоссе',
-#         'house': '1',
-#         'apartment': '5',
+#         'house': 1,
+#         'apartment': 5,
 #     }
 # )
 # print(response.status_code)
@@ -109,9 +109,9 @@ import requests
 # # Редактировать контакт
 # response = requests.put(
 #     'http://127.0.0.1:8000/api/v1/user/contact',
-#     headers={'Authorization': 'Token fe8726359721b96e790412091c69ce07c36771d7'},
+#     headers={'Authorization': 'Token 9b042befdf48e5b601985c8bd325c366eb9a5413'},
 #     json={
-#         'id': '1',
+#         'id': '7',
 #         'city': 'Москва',
 #         'street': 'Щелковское шоссе',
 #         'house': '1',
@@ -221,7 +221,7 @@ import requests
 #     data={'items': '3,4'}
 # )
 
-# # Получить з заказы пользователя
+# # Получить заказы пользователя
 # response = requests.get(
 #     'http://127.0.0.1:8000/api/v1/order',
 #     headers={
@@ -232,7 +232,7 @@ import requests
 # print(response.status_code)
 # pprint(response.json())
 
-# # Разместить заказ пользователя
+# # Разместить заказы пользователя
 # response = requests.post(
 #     'http://127.0.0.1:8000/api/v1/order',
 #     headers={
@@ -332,13 +332,13 @@ import requests
 # print(response.status_code)
 # print(response.json())
 
-# Получить сформированные заказы
-response = requests.get(
-    'http://127.0.0.1:8000/api/v1/partner/orders',
-    headers={
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'
-    },
-)
-print(response.status_code)
-pprint(response.json())
+# # Получить сформированные заказы
+# response = requests.get(
+#     'http://127.0.0.1:8000/api/v1/partner/orders',
+#     headers={
+#         'Content-Type': 'application/x-www-form-urlencoded',
+#         'Authorization': 'Token 5cb42cb66a7d3f6efbd159d4b172f98f06439f66'
+#     },
+# )
+# print(response.status_code)
+# pprint(response.json())
