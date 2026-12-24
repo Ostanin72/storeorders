@@ -255,6 +255,16 @@ class OrderItem(models.Model):
                                      blank=True,
                                      on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField(verbose_name='Количество')
+    state = models.CharField(
+        max_length=20,
+        choices=[
+            ('new', 'Новый'),
+            ('confirmed', 'Подтвержден'),
+            ('canceled', 'Отменен'),
+        ],
+        default='new',
+        verbose_name='Статус позиции'
+    )
 
     class Meta:
         verbose_name = 'Заказанная позиция'

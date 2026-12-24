@@ -1,9 +1,10 @@
 # backend/views.py
+import logging
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError, ObjectDoesNotExist
 from django.core.validators import URLValidator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum, F
 from django.http import JsonResponse
 from requests import get
@@ -34,7 +35,9 @@ from backend.serializers import (UserSerializer,
                                  OrderSerializer,
                                  StateSerializer
                                  )
-from backend.signals import new_order
+from backend.signals import new_order, order_confirmed_by_partner
+
+logger = logging.getLogger(__name__)
 
 
 class RegisterAccount(APIView):
@@ -690,6 +693,62 @@ class PartnerOrders(APIView):
 
         serializer = OrderSerializer(order, many=True)
         return Response(serializer.data)
+
+    def post(self, request, pk=None, *args, **kwargs):
+        """
+        Подтверждение получения заказа поставщиком.
+        """
+        if not request.user.is_authenticated:
+            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+
+        if request.user.type != 'shop':
+            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+
+        order_id = pk
+        if not order_id:
+            return JsonResponse({'Status': False, 'Errors': 'Не указан ID заказа'})
+
+        try:
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(
+                    id=order_id,
+                    ordered_items__product_info__shop__user=request.user
+                )
+                print(order)
+                updated_count = order.ordered_items.filter(
+                    product_info__shop__user=request.user
+                ).update(state='confirmed')
+
+                if not updated_count:
+                    return JsonResponse({
+                        'Status': False,
+                        'Errors': 'Нет ваших товаров в этом заказе или они уже подтверждены'
+                    })
+
+                unconfirmed_exists = order.ordered_items.exclude(state='confirmed').exists()
+
+                if not unconfirmed_exists:
+                    order.state = 'confirmed'
+                    order.save(update_fields=['state'])
+                    order_confirmed_by_partner.send(
+                        sender=self.__class__,
+                        order=order,
+                        user=order.user
+                    )
+                    message = 'Заказ полностью подтверждён всеми поставщиками.'
+                else:
+                    message = f'Подтверждено {updated_count} позиций вашего магазина.'
+
+                return JsonResponse({'Status': True, 'Message': message})
+
+        except Order.DoesNotExist:
+            return JsonResponse({
+                'Status': False,
+                'Errors': 'Заказ не найден или вы к нему не имеете отношения'
+            })
+        except Exception as e:
+            logger.error(f'Ошибка подтверждения заказа: {e}')
+            return JsonResponse({'Status': False, 'Errors': 'Ошибка сервера'})
 
 
 class PartnerUpdate(APIView):

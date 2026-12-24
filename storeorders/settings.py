@@ -122,6 +122,8 @@ STATIC_URL = 'static/'
 
 AUTH_USER_MODEL = 'backend.User'
 
+SITE_URL = 'https://localhost:8000'
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
