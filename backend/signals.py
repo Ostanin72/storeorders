@@ -94,20 +94,35 @@ def new_order_signal(user_id, **kwargs):
     except Exception as e:
         (logger.error(f'Не удалось отправить письмо: {e}'))
 
+    # Собираем всех уникальных владельцев магазинов из товаров заказа
+    items = (order.ordered_items.select_related('product_info')
+             .prefetch_related('product_info__shop__user')
+             .all())
+    shop_owner_ids = set()
+
+    for item in items:
+        owner = item.product_info.shop.user
+        if owner:
+            shop_owner_ids.add(owner.id)
+
+    owners = User.objects.filter(id__in=shop_owner_ids)
+
     # отправляем письмо в магазин
-    msg_admin = EmailMultiAlternatives(
-        # title:
-        f'Новый заказ № {order.id} от {user.email}',
-        # message:
-        f'Пользователь {user.get_full_name()} ({user.email}) '
-                f'оформил заказ № {order.id}.\n'
-                f'Статус: {order.state}.',
-        # from:
-        settings.EMAIL_HOST_USER,
-        # to:
-        ['manager@моймагазин.ru']
-    )
-    try:
-        msg_admin.send()
-    except Exception as e:(
-        logger.error(f'Не удалось отправить письмо: {e}'))
+    for owner in owners:
+        msg_shop = EmailMultiAlternatives(
+            # title:
+            f'Новый заказ № {order.id} от {user.email} на Ваши товары.',
+            # message:
+            f'Пользователь {user.get_full_name()} ({user.email})\n '
+                    f'оформил заказ № {order.id}.\n'
+                    f'Статус: {order.state}.\n'
+                    f'Сумма: {total_sum} руб.',
+            # from:
+            settings.EMAIL_HOST_USER,
+            # to:
+            [owner.email]
+        )
+        try:
+            msg_shop.send()
+        except Exception as e:(
+            logger.error(f'Не удалось отправить письмо: {e}'))
