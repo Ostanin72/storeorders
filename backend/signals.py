@@ -66,33 +66,56 @@ def password_reset_token_created(sender, instance, reset_password_token, **kwarg
     except Exception as e:
         (logger.error(f'Не удалось отправить письмо: {e}'))
 
+
 @receiver(new_order)
 def new_order_signal(user_id, **kwargs):
     """
-    отправляем письма при изменении статуса заказа
+    отправляем письма при изменении статуса нового заказа
     """
-
     user = User.objects.get(id=user_id)
     order = Order.objects.filter(user=user).order_by('-id').first()
-    items = order.ordered_items.select_related('product_info').all()
-    total_sum = sum(item.quantity * item.product_info.price for item in items)
+
+    # Получаем позиции заказа со всей цепочкой за один запрос
+    items_qs = order.ordered_items.select_related(
+        'product_info__product',
+        'product_info__shop'
+    ).all()
+
+    # Формируем текстовый список товаров для письма
+    order_lines = []
+    for item in items_qs:
+        product_name = item.product_info.product.name
+        shop_name = item.product_info.shop.name
+        quantity = item.quantity
+        price = item.product_info.price
+        line_total = quantity * price
+
+        order_lines.append(
+            f'- {product_name} (магазин: {shop_name}) — '
+            f'{quantity} шт. × {price:.2f} руб. = {line_total:.2f} руб.'
+        )
+
+    items_list_text = '\n'.join(order_lines) if order_lines else '- нет позиций'
+    total_sum = sum(item.quantity * item.product_info.price for item in items_qs)
+
     msg_user = EmailMultiAlternatives(
-        # title:
-        f'Ваш заказ № {order.id} сформирован',
-        # message:
-        f'Здравствуйте, {user.first_name}!\n\n'
-        f'Ваш заказ № {order.id} успешно оформлен.\n'
-        f'Статус: {order.state}\n'
-        f'Сумма: {total_sum} руб.',
-        # from:
-        settings.EMAIL_HOST_USER,
-        # to:
-        [user.email]
+        subject=f'Ваш заказ № {order.id} сформирован',
+        body=(
+            f'Здравствуйте, {user.last_name} {user.first_name} {user.middle_name}!\n\n'
+            f'Ваш заказ № {order.id} успешно оформлен.\n'
+            f'Статус: {order.state}\n\n'
+            f'Состав заказа:\n'
+            f'{items_list_text}\n\n'
+            f'Общая сумма: {total_sum:.2f} руб.'
+        ),
+        from_email=settings.EMAIL_HOST_USER,
+        to=[user.email]
     )
+
     try:
         msg_user.send()
     except Exception as e:
-        (logger.error(f'Не удалось отправить письмо: {e}'))
+        logger.error(f'Не удалось отправить письмо пользователю: {e}')
 
     # Собираем всех уникальных владельцев магазинов из товаров заказа
     items = (order.ordered_items.select_related('product_info')
@@ -107,22 +130,60 @@ def new_order_signal(user_id, **kwargs):
 
     owners = User.objects.filter(id__in=shop_owner_ids)
 
-    # отправляем письмо в магазин
-    for owner in owners:
+    # Отправляем письмо в магазин
+    # Группируем товары по магазинам
+    shop_items = {}
+    for item in items_qs:  # используем уже готовый queryset с select_related
+        shop = item.product_info.shop
+        if shop.id not in shop_items:
+            shop_items[shop.id] = {
+                'shop': shop,
+                'items': []
+            }
+        shop_items[shop.id]['items'].append(item)
+
+    # Отправляем письмо каждому владельцу магазина отдельно
+    for shop_data in shop_items.values():
+        shop = shop_data['shop']
+        owner = shop.user
+
+        if not owner or not owner.email:
+            continue
+
+        # Формируем список товаров именно этого магазина
+        shop_order_lines = []
+        shop_total = 0
+        for item in shop_data['items']:
+            product_name = item.product_info.product.name
+            quantity = item.quantity
+            price = item.product_info.price
+            line_total = quantity * price
+            shop_total += line_total
+
+            shop_order_lines.append(
+                f'- {product_name} — '
+                f'{quantity} шт. × {price:.2f} руб. = {line_total:.2f} руб.'
+            )
+
+        items_list_text = '\n'.join(shop_order_lines) if shop_order_lines else '- нет позиций'
+
         msg_shop = EmailMultiAlternatives(
-            # title:
-            f'Новый заказ № {order.id} от {user.email} на Ваши товары.',
-            # message:
-            f'Пользователь {user.get_full_name()} ({user.email})\n '
-                    f'оформил заказ № {order.id}.\n'
-                    f'Статус: {order.state}.\n'
-                    f'Сумма: {total_sum} руб.',
-            # from:
-            settings.EMAIL_HOST_USER,
-            # to:
-            [owner.email]
+            subject=f'Новый заказ № {order.id} от {user.email}',
+            body=(
+                f'Здравствуйте!\n\n'
+                f'Пользователь {user.get_full_name()} {user.middle_name} ({user.email}) '
+                f'оформил заказ № {order.id}.\n'
+                f'Статус заказа: {order.state}.\n\n'
+                f'Заказанные у вас товары:\n'
+                f'{items_list_text}\n\n'
+                f'Сумма по вашему магазину: {shop_total:.2f} руб.\n\n'
+                f'С уважением,\nВаш сервис.'
+            ),
+            from_email=settings.EMAIL_HOST_USER,
+            to=[owner.email]
         )
+
         try:
             msg_shop.send()
-        except Exception as e:(
-            logger.error(f'Не удалось отправить письмо: {e}'))
+        except Exception as e:
+            logger.error(f'Не удалось отправить письмо владельцу магазина {shop.name}: {e}')
