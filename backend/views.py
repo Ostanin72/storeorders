@@ -585,6 +585,7 @@ class OrderView(APIView):
                 else:
                     if is_updated:
                         new_order.send(sender=self.__class__, user_id=request.user.id)
+
                         return JsonResponse({'Status': True})
 
         return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})

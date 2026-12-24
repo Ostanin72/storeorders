@@ -8,7 +8,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver, Signal
 from django_rest_passwordreset.signals import reset_password_token_created
 
-from backend.models import ConfirmEmailToken, User
+from backend.models import ConfirmEmailToken, User, Order
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ def new_user_registered_signal(sender: Type[User], instance: User, created: bool
 
     token, _ = ConfirmEmailToken.objects.get_or_create(user_id=instance.pk)
 
-    msg = EmailMultiAlternatives(
+    msg_user = EmailMultiAlternatives(
         # title:
         f"Password Reset Token for {instance.email}",
         # message:
@@ -34,7 +34,10 @@ def new_user_registered_signal(sender: Type[User], instance: User, created: bool
         # to:
         [instance.email]
     )
-    msg.send()
+    try:
+        msg_user.send()
+    except Exception as e:
+        (logger.error(f'Не удалось отправить письмо: {e}'))
 
 @receiver(reset_password_token_created)
 def password_reset_token_created(sender, instance, reset_password_token, **kwargs):
@@ -48,7 +51,7 @@ def password_reset_token_created(sender, instance, reset_password_token, **kwarg
     :return:
     """
     # Формирует и отравляет e-mail пользователю
-    msg = EmailMultiAlternatives(
+    msg_user = EmailMultiAlternatives(
         # title:
         f'Токен для сброса пароля для {reset_password_token.user}',
         # message:
@@ -58,24 +61,53 @@ def password_reset_token_created(sender, instance, reset_password_token, **kwarg
         # to:
         [reset_password_token.user.email]
     )
-    msg.send()
+    try:
+        msg_user.send()
+    except Exception as e:
+        (logger.error(f'Не удалось отправить письмо: {e}'))
 
 @receiver(new_order)
 def new_order_signal(user_id, **kwargs):
     """
-    отправяем письмо при изменении статуса заказа
+    отправляем письма при изменении статуса заказа
     """
-    # send an e-mail to the user
-    user = User.objects.get(id=user_id)
 
-    msg = EmailMultiAlternatives(
+    user = User.objects.get(id=user_id)
+    order = Order.objects.filter(user=user).order_by('-id').first()
+    items = order.ordered_items.select_related('product_info').all()
+    total_sum = sum(item.quantity * item.product_info.price for item in items)
+    msg_user = EmailMultiAlternatives(
         # title:
-        f"Обновление статуса заказа",
+        f'Ваш заказ № {order.id} сформирован',
         # message:
-        'Заказ сформирован',
+        f'Здравствуйте, {user.first_name}!\n\n'
+        f'Ваш заказ № {order.id} успешно оформлен.\n'
+        f'Статус: {order.state}\n'
+        f'Сумма: {total_sum} руб.',
         # from:
         settings.EMAIL_HOST_USER,
         # to:
         [user.email]
     )
-    msg.send()
+    try:
+        msg_user.send()
+    except Exception as e:
+        (logger.error(f'Не удалось отправить письмо: {e}'))
+
+    # отправляем письмо в магазин
+    msg_admin = EmailMultiAlternatives(
+        # title:
+        f'Новый заказ № {order.id} от {user.email}',
+        # message:
+        f'Пользователь {user.get_full_name()} ({user.email}) '
+                f'оформил заказ № {order.id}.\n'
+                f'Статус: {order.state}.',
+        # from:
+        settings.EMAIL_HOST_USER,
+        # to:
+        ['manager@моймагазин.ru']
+    )
+    try:
+        msg_admin.send()
+    except Exception as e:(
+        logger.error(f'Не удалось отправить письмо: {e}'))
