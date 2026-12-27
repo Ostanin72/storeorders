@@ -1,6 +1,5 @@
 # backend/signals.py
 import logging
-from typing import Type
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -9,7 +8,7 @@ from django.dispatch import receiver, Signal
 from django_rest_passwordreset.signals import reset_password_token_created
 from rest_framework.reverse import reverse
 
-from backend.models import ConfirmEmailToken, User, Order
+from backend.models import ConfirmEmailToken, User, Order, STATE_CHOICES
 
 logger = logging.getLogger(__name__)
 
@@ -17,9 +16,17 @@ new_user_registered = Signal()
 
 new_order = Signal()
 
+order_confirmed_by_partner = Signal()
+
+order_status_changed = Signal()
+
+
 @receiver(post_save, sender=User)
-def new_user_registered_signal(sender: Type[User], instance: User, created: bool, **kwargs):
-    """Отправляем письмо с подтверждением почты новому неактивному пользователю."""
+def new_user_registered_signal(instance: User, created: bool, **kwargs):
+    """
+    Отправляем письмо с подтверждением почты
+     новому неактивному пользователю.
+     """
     if not (created and not instance.is_active):
         return
 
@@ -40,8 +47,9 @@ def new_user_registered_signal(sender: Type[User], instance: User, created: bool
     except Exception as e:
         (logger.error(f'Не удалось отправить письмо: {e}'))
 
+
 @receiver(reset_password_token_created)
-def password_reset_token_created(sender, instance, reset_password_token, **kwargs):
+def password_reset_token_created(reset_password_token, **kwargs):
     """
     Отправляем письмо с токеном для сброса пароля
     When a token is created, an e-mail needs to be sent to the user
@@ -96,13 +104,17 @@ def new_order_signal(user_id, **kwargs):
             f'{quantity} шт. × {price:.2f} руб. = {line_total:.2f} руб.'
         )
 
-    items_list_text = '\n'.join(order_lines) if order_lines else '- нет позиций'
-    total_sum = sum(item.quantity * item.product_info.price for item in items_qs)
+    items_list_text = '\n'.join(order_lines)\
+        if order_lines else '- нет позиций'
+    total_sum = sum(
+        item.quantity * item.product_info.price for item in items_qs
+    )
 
     msg_user = EmailMultiAlternatives(
         subject=f'Ваш заказ № {order.id} сформирован',
         body=(
-            f'Здравствуйте, {user.last_name} {user.first_name} {user.middle_name}!\n\n'
+            f'Здравствуйте, {user.last_name} '
+            f'{user.first_name} {user.middle_name}!\n\n'
             f'Ваш заказ № {order.id} успешно оформлен.\n'
             f'Статус: {order.state}\n\n'
             f'Состав заказа:\n'
@@ -129,12 +141,10 @@ def new_order_signal(user_id, **kwargs):
         if owner:
             shop_owner_ids.add(owner.id)
 
-    owners = User.objects.filter(id__in=shop_owner_ids)
-
     # Отправляем письмо в магазин
     # Группируем товары по магазинам
     shop_items = {}
-    for item in items_qs:  # используем уже готовый queryset с select_related
+    for item in items_qs:
         shop = item.product_info.shop
         if shop.id not in shop_items:
             shop_items[shop.id] = {
@@ -165,17 +175,21 @@ def new_order_signal(user_id, **kwargs):
                 f'- {product_name} — '
                 f'{quantity} шт. × {price:.2f} руб. = {line_total:.2f} руб.'
             )
-        confirm_url = f"{settings.SITE_URL}{reverse('backend:partner-orders-confirm', kwargs={'pk': order.id})}/"
+        confirm_url = (f"{settings.SITE_URL}"
+                       f"{reverse(
+                           'backend:partner-orders-confirm',
+                           kwargs={'pk': order.id}
+                       )}/")
 
-        items_list_text = '\n'.join(shop_order_lines) if shop_order_lines else '- нет позиций'
-
-
+        items_list_text = '\n'.join(shop_order_lines)\
+            if shop_order_lines else '- нет позиций'
 
         msg_shop = EmailMultiAlternatives(
             subject=f'Новый заказ № {order.id} от {user.email}',
             body=(
                 f'Здравствуйте!\n\n'
-                f'Пользователь {user.get_full_name()} {user.middle_name} ({user.email}) '
+                f'Пользователь {user.get_full_name()}'
+                f' {user.middle_name} ({user.email}) '
                 f'оформил заказ № {order.id}.\n'
                 f'Статус заказа: {order.state}.\n\n'
                 f'Заказанные у вас товары:\n'
@@ -192,25 +206,26 @@ def new_order_signal(user_id, **kwargs):
         try:
             msg_shop.send()
         except Exception as e:
-            logger.error(f'Не удалось отправить письмо владельцу магазина {shop.name}: {e}')
+            logger.error(f'Не удалось отправить письмо'
+                         f' владельцу магазина {shop.name}: {e}')
 
-order_confirmed_by_partner = Signal()
 
 @receiver(order_confirmed_by_partner)
 def notify_user_on_order_confirmed(sender, order, user, **kwargs):
     """
-     Отправляем письмо пользователю, когда статус заказа меняется на 'confirmed'.
+     Отправляем письмо пользователю,
+      когда статус заказа меняется на 'confirmed'.
     """
 
     msg_user = EmailMultiAlternatives(
         subject=f'Ваш заказ № {order.id} подтверждён',
         body=(
-            f'Здравствуйте, {user.get_full_name()} {user.middle_name} ({user.email})!\n\n'
+            f'Здравствуйте, {user.get_full_name()}'
+            f' {user.middle_name} ({user.email})!\n\n'
             f'Ваш заказ № {order.id} успешно подтверждён всеми поставщиками.\n'
             f'Статус заказа: {order.state}.\n\n'
             'Мы готовим ваш заказ к отправке. Спасибо за покупку!'
-        )
-,
+        ),
         from_email=settings.EMAIL_HOST_USER,
         to=[order.user.email]
     )
@@ -218,4 +233,50 @@ def notify_user_on_order_confirmed(sender, order, user, **kwargs):
         msg_user.send()
 
     except Exception as e:
-        logger.error(f'Не удалось отправить письмо о подтверждении заказа {order.id}: {e}')
+        logger.error(f'Не удалось отправить письмо'
+                     f' о подтверждении заказа {order.id}: {e}')
+
+
+@receiver(order_status_changed)
+def send_order_status_email(sender, order, old_state, new_state, **kwargs):
+    """
+    Отправляет письмо клиенту при любом изменении статуса заказа.
+    """
+    # Не отправляем письма для промежуточных действий
+    # или если статус не изменился
+    if old_state == new_state:
+        return
+
+    try:
+        subject = f'Обновление статуса заказа № {order.id}'
+        status_titles = dict(STATE_CHOICES)
+        message = (
+            f'Здравствуйте, {order.user.get_full_name()}!\n\n'
+            f'Статус вашего заказа № {order.id} изменён.\n\n'
+            f'Предыдущий статус: {status_titles.get(old_state, old_state)}\n'
+            f'Новый статус: {status_titles.get(new_state, new_state)}\n\n'
+        )
+
+        if new_state == 'canceled':
+            message += ('К сожалению, ваш заказ был отменён.'
+                        ' Приносим извинения за неудобства.')
+        elif new_state == 'delivered':
+            message += 'Ваш заказ доставлен! Спасибо, что выбрали нас.'
+        elif new_state == 'sent':
+            message += 'Ваш заказ отправлен. Ожидайте доставку!'
+        elif new_state == 'assembled':
+            message += 'Ваш заказ собран и готовится к отправке.'
+        else:
+            message += 'Вы можете отслеживать статус заказа в личном кабинете.'
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=message,
+            from_email=settings.EMAIL_HOST_USER,
+            to=[order.user.email]
+        )
+        msg.send(fail_silently=True)
+
+    except Exception as e:
+        logger.error(f'Не удалось отправить письмо'
+                     f' о смене статуса заказа {order.id}: {e}')

@@ -1,5 +1,6 @@
 # backend/views.py
 import logging
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError, ObjectDoesNotExist
@@ -16,26 +17,34 @@ from rest_framework.views import APIView
 from ujson import loads as load_json
 from yaml import load as load_yaml, Loader
 
-from backend.models import (Shop,
-                            Category,
-                            ProductInfo,
-                            Product,
-                            ProductParameter,
-                            Parameter,
-                            ConfirmEmailToken,
-                            Contact,
-                            Order, OrderItem
-                            )
-from backend.serializers import (UserSerializer,
-                                 ContactSerializer,
-                                 CategorySerializer,
-                                 ShopSerializer,
-                                 ProductInfoSerializer,
-                                 OrderItemSerializer,
-                                 OrderSerializer,
-                                 StateSerializer
-                                 )
-from backend.signals import new_order, order_confirmed_by_partner
+from backend.models import (
+    Shop,
+    Category,
+    ProductInfo,
+    Product,
+    ProductParameter,
+    Parameter,
+    ConfirmEmailToken,
+    Contact,
+    Order,
+    OrderItem,
+    STATE_CHOICES
+)
+from backend.serializers import (
+    UserSerializer,
+    ContactSerializer,
+    CategorySerializer,
+    ShopSerializer,
+    ProductInfoSerializer,
+    OrderItemSerializer,
+    OrderSerializer,
+    StateSerializer
+)
+from backend.signals import (
+    new_order,
+    order_confirmed_by_partner,
+    order_status_changed
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,13 +64,14 @@ class RegisterAccount(APIView):
                 request (Request): The Django request object.
 
             Returns:
-                JsonResponse: The response indicating the status of the operation and any errors.
+                JsonResponse: The response indicating
+                 the status of the operation and any errors.
             """
         # проверяем обязательные аргументы
-        if {'first_name', 'last_name', 'email', 'password'}.issubset(request.data):
+        if ({'first_name', 'last_name', 'email', 'password'}
+                .issubset(request.data)):
 
             # проверяем пароль на сложность
-            sad = 'asd'
             try:
                 validate_password(request.data['password'])
             except Exception as password_error:
@@ -69,7 +79,10 @@ class RegisterAccount(APIView):
                 # noinspection PyTypeChecker
                 for item in password_error:
                     error_array.append(item)
-                return JsonResponse({'Status': False, 'Errors': {'password': error_array}})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': {'password': error_array}
+                })
             else:
                 # проверяем данные для уникальности имени пользователя
 
@@ -81,9 +94,15 @@ class RegisterAccount(APIView):
                     user.save()
                     return JsonResponse({'Status': True})
                 else:
-                    return JsonResponse({'Status': False, 'Errors': user_serializer.errors})
+                    return JsonResponse({
+                        'Status': False,
+                        'Errors': user_serializer.errors
+                    })
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class ConfirmAccount(APIView):
@@ -100,22 +119,31 @@ class ConfirmAccount(APIView):
                 - request (Request): The Django request object.
 
                 Returns:
-                - JsonResponse: The response indicating the status of the operation and any errors.
+                - JsonResponse: The response indicating
+                 the status of the operation and any errors.
                 """
         # проверяем обязательные аргументы
         if {'email', 'token'}.issubset(request.data):
 
-            token = ConfirmEmailToken.objects.filter(user__email=request.data['email'],
-                                                     key=request.data['token']).first()
+            token = ConfirmEmailToken.objects.filter(
+                user__email=request.data['email'],
+                key=request.data['token']
+            ).first()
             if token:
                 token.user.is_active = True
                 token.user.save()
                 token.delete()
                 return JsonResponse({'Status': True})
             else:
-                return JsonResponse({'Status': False, 'Errors': 'Неправильно указан токен или email'})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': 'Неправильно указан токен или email'
+                })
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class AccountDetails(APIView):
@@ -138,10 +166,14 @@ class AccountDetails(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - Response: The response containing the details of the authenticated user.
+               - Response: The response containing
+                the details of the authenticated user.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
@@ -155,14 +187,17 @@ class AccountDetails(APIView):
                 - request (Request): The Django request object.
 
                 Returns:
-                - JsonResponse: The response indicating the status of the operation and any errors.
+                - JsonResponse: The response indicating
+                 the status of the operation and any errors.
                 """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
         # проверяем обязательные аргументы
 
         if 'password' in request.data:
-            errors = {}
             # проверяем пароль на сложность
             try:
                 validate_password(request.data['password'])
@@ -171,17 +206,27 @@ class AccountDetails(APIView):
                 # noinspection PyTypeChecker
                 for item in password_error:
                     error_array.append(item)
-                return JsonResponse({'Status': False, 'Errors': {'password': error_array}})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': {'password': error_array}
+                })
             else:
                 request.user.set_password(request.data['password'])
 
         # проверяем остальные данные
-        user_serializer = UserSerializer(request.user, data=request.data, partial=True)
+        user_serializer = UserSerializer(
+            request.user,
+            data=request.data,
+            partial=True
+        )
         if user_serializer.is_valid():
             user_serializer.save()
             return JsonResponse({'Status': True})
         else:
-            return JsonResponse({'Status': False, 'Errors': user_serializer.errors})
+            return JsonResponse({
+                'Status': False,
+                'Errors': user_serializer.errors
+            })
 
 
 class LoginAccount(APIView):
@@ -197,7 +242,8 @@ class LoginAccount(APIView):
                     request (Request): The Django request object.
 
                 Returns:
-                    JsonResponse: The response indicating the status of the operation and any errors.
+                    JsonResponse: The response indicating
+                     the status of the operation and any errors.
                 """
         if {'email', 'password'}.issubset(request.data):
             user = authenticate(
@@ -212,9 +258,15 @@ class LoginAccount(APIView):
 
                     return JsonResponse({'Status': True, 'Token': token.key})
 
-            return JsonResponse({'Status': False, 'Errors': 'Не удалось авторизовать'})
+            return JsonResponse({
+                'Status': False,
+                'Errors': 'Не удалось авторизовать'
+            })
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class ContactView(APIView):
@@ -242,7 +294,10 @@ class ContactView(APIView):
         - Response: The response containing the contact information.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
         contact = Contact.objects.filter(
             user_id=request.user.id)
         serializer = ContactSerializer(contact, many=True)
@@ -256,12 +311,16 @@ class ContactView(APIView):
         - request (Request): The Django request object.
 
         Returns:
-        - JsonResponse: The response indicating the status of the operation and any errors.
+        - JsonResponse: The response indicating
+        the status of the operation and any errors.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
-        if {'city', 'street', 'house', 'apartment',}.issubset(request.data):
+        if {'city', 'street', 'house', 'apartment'}.issubset(request.data):
             data = {**request.data, 'user': request.user.id}
             serializer = ContactSerializer(data=data)
 
@@ -269,9 +328,15 @@ class ContactView(APIView):
                 serializer.save()
                 return JsonResponse({'Status': True})
             else:
-                return JsonResponse({'Status': False, 'Errors': serializer.errors})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': serializer.errors
+                })
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
     def delete(self, request, *args, **kwargs):
         """
@@ -281,10 +346,14 @@ class ContactView(APIView):
         - request (Request): The Django request object.
 
         Returns:
-        - JsonResponse: The response indicating the status of the operation and any errors.
+        - JsonResponse: The response indicating
+        the status of the operation and any errors.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         items_string = request.data.get('items')
         if items_string:
@@ -298,8 +367,14 @@ class ContactView(APIView):
 
             if objects_deleted:
                 deleted_count = Contact.objects.filter(query).delete()[0]
-                return JsonResponse({'Status': True, 'Удалено объектов': deleted_count})
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+                return JsonResponse({
+                    'Status': True,
+                    'Удалено объектов': deleted_count
+                })
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
     def put(self, request, *args, **kwargs):
         """
@@ -309,24 +384,41 @@ class ContactView(APIView):
            - request (Request): The Django request object.
 
            Returns:
-           - JsonResponse: The response indicating the status of the operation and any errors.
+           - JsonResponse: The response indicating
+           the status of the operation and any errors.
         """
         if not request.user.is_authenticated:
 
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if 'id' in request.data:
             if request.data['id'].isdigit():
-                contact = Contact.objects.filter(id=request.data['id'], user_id=request.user.id).first()
+                contact = Contact.objects.filter(
+                    id=request.data['id'],
+                    user_id=request.user.id
+                ).first()
                 if contact:
-                    serializer = ContactSerializer(contact, data=request.data, partial=True)
+                    serializer = ContactSerializer(
+                        contact,
+                        data=request.data,
+                        partial=True
+                    )
                     if serializer.is_valid():
                         serializer.save()
                         return JsonResponse({'Status': True})
                     else:
-                        return JsonResponse({'Status': False, 'Errors': serializer.errors})
+                        return JsonResponse({
+                            'Status': False,
+                            'Errors': serializer.errors
+                        })
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class CategoryView(ListAPIView):
@@ -410,15 +502,26 @@ class BasketView(APIView):
                 - request (Request): The Django request object.
 
                 Returns:
-                - Response: The response containing the items in the user's basket.
+                - Response: The response containing
+                the items in the user's basket.
                 """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
-        basket = Order.objects.filter(
-            user_id=request.user.id, state='basket').prefetch_related(
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
+        basket = (Order.objects.filter(
+            user_id=request.user.id,
+            state='basket'
+        )
+                  .prefetch_related(
             'ordered_items__product_info__product__category',
-            'ordered_items__product_info__product_parameters__parameter').annotate(
-            total_sum=Sum(F('ordered_items__quantity') * F('ordered_items__product_info__price'))).distinct()
+            'ordered_items__product_info__product_parameters__parameter'
+        )
+                  .annotate(
+            total_sum=Sum(F('ordered_items__quantity')
+                          * F('ordered_items__product_info__price')))
+                  .distinct())
 
         serializer = OrderSerializer(basket, many=True)
         return Response(serializer.data)
@@ -432,19 +535,29 @@ class BasketView(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - JsonResponse: The response indicating the status of the operation and any errors.
+               - JsonResponse: The response indicating the status
+               of the operation and any errors.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         items_sting = request.data.get('items')
         if items_sting:
             try:
                 items_dict = load_json(items_sting)
             except ValueError:
-                return JsonResponse({'Status': False, 'Errors': 'Неверный формат запроса'})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': 'Неверный формат запроса'
+                })
             else:
-                basket, _ = Order.objects.get_or_create(user_id=request.user.id, state='basket')
+                basket, _ = Order.objects.get_or_create(
+                    user_id=request.user.id,
+                    state='basket'
+                )
                 objects_created = 0
                 for order_item in items_dict:
                     order_item.update({'order': basket.id})
@@ -453,16 +566,28 @@ class BasketView(APIView):
                         try:
                             serializer.save()
                         except IntegrityError as error:
-                            return JsonResponse({'Status': False, 'Errors': str(error)})
+                            return JsonResponse({
+                                'Status': False,
+                                'Errors': str(error)
+                            })
                         else:
                             objects_created += 1
 
                     else:
 
-                        return JsonResponse({'Status': False, 'Errors': serializer.errors})
+                        return JsonResponse({
+                            'Status': False,
+                            'Errors': serializer.errors
+                        })
 
-                return JsonResponse({'Status': True, 'Создано объектов': objects_created})
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+                return JsonResponse({
+                    'Status': True,
+                    'Создано объектов': objects_created
+                })
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
     # удалить товары из корзины
     def delete(self, request, *args, **kwargs):
@@ -473,15 +598,22 @@ class BasketView(APIView):
                 - request (Request): The Django request object.
 
                 Returns:
-                - JsonResponse: The response indicating the status of the operation and any errors.
+                - JsonResponse: The response indicating the status
+                 of the operation and any errors.
                 """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         items_sting = request.data.get('items')
         if items_sting:
             items_list = items_sting.split(',')
-            basket, _ = Order.objects.get_or_create(user_id=request.user.id, state='basket')
+            basket, _ = Order.objects.get_or_create(
+                user_id=request.user.id,
+                state='basket'
+            )
             query = Q()
             objects_deleted = False
             for order_item_id in items_list:
@@ -491,8 +623,14 @@ class BasketView(APIView):
 
             if objects_deleted:
                 deleted_count = OrderItem.objects.filter(query).delete()[0]
-                return JsonResponse({'Status': True, 'Удалено объектов': deleted_count})
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+                return JsonResponse({
+                    'Status': True,
+                    'Удалено объектов': deleted_count
+                })
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
     # добавить позиции в корзину
     def put(self, request, *args, **kwargs):
@@ -503,27 +641,48 @@ class BasketView(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - JsonResponse: The response indicating the status of the operation and any errors.
+               - JsonResponse: The response indicating the status
+                of the operation and any errors.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         items_sting = request.data.get('items')
         if items_sting:
             try:
                 items_dict = load_json(items_sting)
             except ValueError:
-                return JsonResponse({'Status': False, 'Errors': 'Неверный формат запроса'})
+                return JsonResponse({
+                    'Status': False,
+                    'Errors': 'Неверный формат запроса'
+                })
             else:
-                basket, _ = Order.objects.get_or_create(user_id=request.user.id, state='basket')
+                basket, _ = Order.objects.get_or_create(
+                    user_id=request.user.id,
+                    state='basket'
+                )
                 objects_updated = 0
                 for order_item in items_dict:
-                    if type(order_item['id']) == int and type(order_item['quantity']) == int:
-                        objects_updated += OrderItem.objects.filter(order_id=basket.id, id=order_item['id']).update(
-                            quantity=order_item['quantity'])
+                    if (isinstance(order_item.get('id'), int)
+                            and isinstance(order_item.get('quantity'), int)):
+                        objects_updated += OrderItem.objects.filter(
+                            order_id=basket.id,
+                            id=order_item['id']
+                        ).update(
+                            quantity=order_item['quantity']
+                        )
 
-                return JsonResponse({'Status': True, 'Обновлено объектов': objects_updated})
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+                return JsonResponse({
+                    'Status': True,
+                    'Обновлено объектов': objects_updated
+                })
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class OrderView(APIView):
@@ -551,12 +710,21 @@ class OrderView(APIView):
                - Response: The response containing the details of the order.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
-        order = Order.objects.filter(
-            user_id=request.user.id).exclude(state='basket').prefetch_related(
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
+        order = (Order.objects.filter(user_id=request.user.id)
+                 .exclude(state='basket')
+                 .prefetch_related(
             'ordered_items__product_info__product__category',
-            'ordered_items__product_info__product_parameters__parameter').select_related('contact').annotate(
-            total_sum=Sum(F('ordered_items__quantity') * F('ordered_items__product_info__price'))).distinct()
+            'ordered_items__product_info__product_parameters__parameter'
+        )
+                 .select_related('contact')
+                 .annotate(
+            total_sum=Sum(F('ordered_items__quantity')
+                          * F('ordered_items__product_info__price')))
+                 .distinct())
 
         serializer = OrderSerializer(order, many=True)
         return Response(serializer.data)
@@ -570,10 +738,14 @@ class OrderView(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - JsonResponse: The response indicating the status of the operation and any errors.
+               - JsonResponse: The response indicating the status
+                of the operation and any errors.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if {'id', 'contact'}.issubset(request.data):
             if request.data['id'].isdigit():
@@ -584,14 +756,23 @@ class OrderView(APIView):
                         state='new')
                 except IntegrityError as error:
                     print(error)
-                    return JsonResponse({'Status': False, 'Errors': 'Неправильно указаны аргументы'})
+                    return JsonResponse({
+                        'Status': False,
+                        'Errors': 'Неправильно указаны аргументы'
+                    })
                 else:
                     if is_updated:
-                        new_order.send(sender=self.__class__, user_id=request.user.id)
+                        new_order.send(
+                            sender=self.__class__,
+                            user_id=request.user.id
+                        )
 
                         return JsonResponse({'Status': True})
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class PartnerState(APIView):
@@ -616,15 +797,24 @@ class PartnerState(APIView):
                - Response: The response containing the state of the partner.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if request.user.type != 'shop':
-            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
 
         try:
             shop = request.user.shop
         except (ObjectDoesNotExist, AttributeError):
-            return Response({'Status': False, 'Error': 'Магазин не найден'}, status=403)
+            return Response(
+                {'Status': False, 'Error': 'Магазин не найден'},
+                status=403
+            )
 
         serializer = ShopSerializer(shop)
         return Response(serializer.data)
@@ -638,25 +828,40 @@ class PartnerState(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - JsonResponse: The response indicating the status of the operation and any errors.
+               - JsonResponse: The response indicating the status
+                of the operation and any errors.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if request.user.type != 'shop':
-            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
         state = request.data.get('state')
         if state:
             try:
                 serializer = StateSerializer(data=request.data)
                 if not serializer.is_valid():
-                    return JsonResponse({'Status': False, 'Errors': serializer.errors}, status=400)
-                Shop.objects.filter(user_id=request.user.id).update(state=serializer.validated_data['state'])
+                    return JsonResponse(
+                        {'Status': False, 'Errors': serializer.errors},
+                        status=400
+                    )
+
+                (Shop.objects.filter(user_id=request.user.id)
+                 .update(state=serializer.validated_data['state']))
                 return JsonResponse({'Status': True})
             except ValueError as error:
                 return JsonResponse({'Status': False, 'Errors': str(error)})
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
 
 
 class PartnerOrders(APIView):
@@ -677,19 +882,33 @@ class PartnerOrders(APIView):
                - request (Request): The Django request object.
 
                Returns:
-               - Response: The response containing the orders associated with the partner.
+               - Response: The response containing the orders
+                associated with the partner.
                """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if request.user.type != 'shop':
-            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
 
-        order = Order.objects.filter(
-            ordered_items__product_info__shop__user_id=request.user.id).exclude(state='basket').prefetch_related(
+        order = (Order.objects.filter(
+            ordered_items__product_info__shop__user_id=request.user.id)
+                 .exclude(state='basket')
+                 .prefetch_related(
             'ordered_items__product_info__product__category',
-            'ordered_items__product_info__product_parameters__parameter').select_related('contact').annotate(
-            total_sum=Sum(F('ordered_items__quantity') * F('ordered_items__product_info__price'))).distinct()
+            'ordered_items__product_info__product_parameters__parameter'
+        )
+                 .select_related('contact')
+                 .annotate(
+            total_sum=Sum(F('ordered_items__quantity')
+                          * F('ordered_items__product_info__price'))
+        ).distinct())
 
         serializer = OrderSerializer(order, many=True)
         return Response(serializer.data)
@@ -699,14 +918,23 @@ class PartnerOrders(APIView):
         Подтверждение получения заказа поставщиком.
         """
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if request.user.type != 'shop':
-            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
 
         order_id = pk
         if not order_id:
-            return JsonResponse({'Status': False, 'Errors': 'Не указан ID заказа'})
+            return JsonResponse({
+                'Status': False,
+                'Errors': 'Не указан ID заказа'
+            })
 
         try:
             with transaction.atomic():
@@ -722,10 +950,13 @@ class PartnerOrders(APIView):
                 if not updated_count:
                     return JsonResponse({
                         'Status': False,
-                        'Errors': 'Нет ваших товаров в этом заказе или они уже подтверждены'
+                        'Errors': 'Нет ваших товаров в этом заказе'
+                                  ' или они уже подтверждены'
                     })
 
-                unconfirmed_exists = order.ordered_items.exclude(state='confirmed').exists()
+                unconfirmed_exists = order.ordered_items.exclude(
+                    state='confirmed'
+                ).exists()
 
                 if not unconfirmed_exists:
                     order.state = 'confirmed'
@@ -737,7 +968,8 @@ class PartnerOrders(APIView):
                     )
                     message = 'Заказ полностью подтверждён всеми поставщиками.'
                 else:
-                    message = f'Подтверждено {updated_count} позиций вашего магазина.'
+                    message = (f'Подтверждено {updated_count}'
+                               f' позиций вашего магазина.')
 
                 return JsonResponse({'Status': True, 'Message': message})
 
@@ -750,6 +982,95 @@ class PartnerOrders(APIView):
             logger.error(f'Ошибка подтверждения заказа: {e}')
             return JsonResponse({'Status': False, 'Errors': 'Ошибка сервера'})
 
+    def patch(self, request, pk=None, *args, **kwargs):
+        """
+        Изменение статуса заказа поставщиком.
+        """
+        if not request.user.is_authenticated:
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
+
+        if request.user.type != 'shop':
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
+
+        new_state = request.data.get('new_state')
+        allowed_states = [choice[0] for choice in STATE_CHOICES]
+        if not new_state or new_state not in allowed_states:
+            return JsonResponse({
+                'Status': False,
+                'Errors': f'Укажите новый статус.'
+                          f' Допустимые значения: {allowed_states}'
+            })
+
+        try:
+            with transaction.atomic():
+                # Берём заказ, если у поставщика есть в нём товары
+                order = Order.objects.select_for_update().filter(
+                    ordered_items__product_info__shop__user=request.user, id=pk
+                ).first()
+
+                if not order:
+                    return JsonResponse({
+                        'Status': False,
+                        'Errors': 'Заказ не найден'
+                    })
+
+                old_overall = self._get_overall_state(order)
+
+                qs = order.ordered_items.filter(
+                    product_info__shop__user=request.user
+                )
+                updated_count = qs.update(state=new_state)
+                if not updated_count:
+                    return JsonResponse({
+                        'Status': False,
+                        'Errors': 'Нет ваших товаров для обновления'
+                    })
+
+                new_overall = self._get_overall_state(order)
+
+                # Отправляем сигнал, если общий статус изменился
+                if old_overall != new_overall:
+                    order_status_changed.send(
+                        sender=self.__class__,
+                        order=order,
+                        old_state=old_overall,
+                        new_state=new_overall
+                    )
+                return JsonResponse({
+                    'Status': True,
+                    'Message': f'Обновлено {updated_count}'
+                               f' позиций на статус "{new_state}"',
+                    'order_overall_state': new_overall
+                    })
+        except Exception as e:
+            logger.error(f'Ошибка смены статуса: {e}')
+            return JsonResponse({
+                'Status': False,
+                'Errors': 'Ошибка сервера'
+            })
+
+    def _get_overall_state(self, order):
+        """Вычисляет общий статус заказа по всем позициям.
+        """
+        states = set(order.ordered_items.values_list('state', flat=True))
+        if 'canceled' in states and len(states) == 1:
+            return 'canceled'
+        if all(s in ['delivered'] for s in states):
+            return 'delivered'
+        if all(s in ['sent', 'delivered'] for s in states):
+            return 'sent'
+        if all(s in ['assembled', 'sent', 'delivered'] for s in states):
+            return 'assembled'
+        if 'confirmed' in states:
+            return 'confirmed'
+        return 'new'
+
 
 class PartnerUpdate(APIView):
     """
@@ -757,10 +1078,16 @@ class PartnerUpdate(APIView):
     """
     def post(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return JsonResponse({'Status': False, 'Error': 'Требуется авторизоваться'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Требуется авторизоваться'},
+                status=403
+            )
 
         if request.user.type != 'shop':
-            return JsonResponse({'Status': False, 'Error': 'Только для магазинов'}, status=403)
+            return JsonResponse(
+                {'Status': False, 'Error': 'Только для магазинов'},
+                status=403
+            )
 
         url = request.data.get('url')
         if url:
@@ -774,28 +1101,46 @@ class PartnerUpdate(APIView):
 
             data = load_yaml(stream, Loader=Loader)
 
-            shop, _ = Shop.objects.get_or_create(name=data['shop'], user_id=request.user.id)
+            shop, _ = Shop.objects.get_or_create(
+                name=data['shop'],
+                user_id=request.user.id
+            )
             for category in data['categories']:
-                category_object, _ = Category.objects.get_or_create(id=category['id'], name=category['name'])
+                category_object, _ = Category.objects.get_or_create(
+                    id=category['id'],
+                    name=category['name']
+                )
                 category_object.shops.add(shop.id)
                 category_object.save()
             ProductInfo.objects.filter(shop_id=shop.id).delete()
             for item in data['goods']:
-                product, _ = Product.objects.get_or_create(name=item['name'], category_id=item['category'])
+                product, _ = Product.objects.get_or_create(
+                    name=item['name'],
+                    category_id=item['category']
+                )
 
-                product_info = ProductInfo.objects.create(product_id=product.id,
-                                                          external_id=item['id'],
-                                                          model=item['model'],
-                                                          price=item['price'],
-                                                          price_rrc=item['price_rrc'],
-                                                          quantity=item['quantity'],
-                                                          shop_id=shop.id)
+                product_info = ProductInfo.objects.create(
+                    product_id=product.id,
+                    external_id=item['id'],
+                    model=item['model'],
+                    price=item['price'],
+                    price_rrc=item['price_rrc'],
+                    quantity=item['quantity'],
+                    shop_id=shop.id
+                )
                 for name, value in item['parameters'].items():
-                    parameter_object, _ = Parameter.objects.get_or_create(name=name)
-                    ProductParameter.objects.create(product_info_id=product_info.id,
-                                                    parameter_id=parameter_object.id,
-                                                    value=value)
+                    parameter_object, _ = Parameter.objects.get_or_create(
+                        name=name
+                    )
+                    ProductParameter.objects.create(
+                        product_info_id=product_info.id,
+                        parameter_id=parameter_object.id,
+                        value=value
+                    )
 
             return JsonResponse({'Status': True})
 
-        return JsonResponse({'Status': False, 'Errors': 'Не указаны все необходимые аргументы'})
+        return JsonResponse({
+            'Status': False,
+            'Errors': 'Не указаны все необходимые аргументы'
+        })
